@@ -1,0 +1,20 @@
+{
+  "name": "ChromaClashLobby",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$path": "src/Shared"
+    },
+    "ServerScriptService": {
+      "$path": "src/Lobby/Server",
+      "SharedServices": {
+        "$path": "src/Server/Shared"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "$path": "src/Client"
+      }
+    }
+  }
+}
