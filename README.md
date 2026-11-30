@@ -1,6 +1,6 @@
 # CHROMA CLASH
 
-CHROMA CLASH is a multiplayer colour-survival game built with Luau and Rojo. It includes a server-authoritative lobby room flow, MemoryStore-backed room discovery, host-initiated reserved-server teleport code, and the arena colour-tile survival loop. Player data modules are present but are not yet wired into lobby and arena startup.
+CHROMA CLASH is a multiplayer colour-survival game built with Luau and Rojo. It includes a server-authoritative lobby room flow, MemoryStore-backed room discovery, host-initiated reserved-server teleports, an arena colour-tile survival loop, and persistent profiles with match rewards.
 
 ## Project layout
 
@@ -27,7 +27,9 @@ The host can start a room when its roster meets the competitive minimum, or star
 
 The arena builds its 10x10 tile grid on the server, assigns unique fixed colours, and automatically locks a roster after an eight-second join window (up to six players). One-player servers run solo practice; competitive matches run five standard rounds and continue into sudden death if tied. The server owns the timer, tile distribution, standing-tile raycast validation, elimination, and winner/draw result. Eliminated players are moved to an elevated spectator platform.
 
-The arena accepts the players teleported into its server and also supports direct Studio joins for local gameplay testing. Match results are not yet connected to persistent progression. Set `LobbyPlaceId` before using the return-to-lobby button.
+The arena accepts the players teleported into its server and also supports direct Studio joins for local gameplay testing. Competitive match wins, coins, survival rounds, and match totals are saved to player profiles; wins and coins are also written to ordered leaderboard stores. Solo practice does not award competitive wins or coins.
+
+Player profiles load in both places. The lobby profile panel shows saved stats and lets players persist music and sound-effects preferences. Roblox DataStore access must be enabled for Studio testing; a failed profile load is reported and does not silently substitute a saved default.
 
 The two project files are independent Rojo roots. Build and sync them separately to their corresponding Roblox places. Publish the lobby and arena as places in the same Roblox experience before testing teleport flows.
 
@@ -46,4 +48,4 @@ Only run one Rojo server at a time if both are configured to use the default por
 
 ## Development status
 
-The project is at the local lobby + arena gameplay stage. Roblox Studio and published places are required to run multi-client tests and validate teleport and cross-server services. The PlaceConfig IDs default to `0`; no asset IDs or third-party assets are assumed.
+The project is at the lobby + arena gameplay stage. Roblox Studio and published places are required to run multi-client tests and validate DataStore, teleport, and cross-server services. The PlaceConfig IDs default to `0`; no asset IDs or third-party assets are assumed. Purchases, cosmetic inventory UI, and leaderboard display UI are not implemented yet.

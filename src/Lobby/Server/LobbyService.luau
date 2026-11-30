@@ -7,6 +7,7 @@ local Constants = require(ReplicatedStorage.Constants)
 local MatchmakingService = require(script.Parent.MatchmakingService)
 local RoomDiscoveryService = require(script.Parent.RoomDiscoveryService)
 local RoomService = require(script.Parent.RoomService)
+local DataService = require(script.Parent.SharedServices.DataService)
 
 local LobbyService = {}
 
@@ -145,6 +146,22 @@ local function runRequest(player: Player, request: unknown)
 			Success = true,
 			State = getState(player),
 		}
+	elseif action == "GetProfile" then
+		return {
+			Success = true,
+			Profile = DataService.GetSnapshot(player),
+		}
+	elseif action == "SetSetting" then
+		local saved, settingMessage = DataService.SetSetting(
+			player,
+			requestFields.SettingName,
+			requestFields.Value
+		)
+		return {
+			Success = saved,
+			Message = settingMessage,
+			Profile = DataService.GetSnapshot(player),
+		}
 	elseif action == "CreateRoom" then
 		success, message = RoomService.Create(player, requestFields.Capacity, requestFields.Visibility)
 	elseif action == "JoinRoom" then
@@ -206,7 +223,12 @@ function LobbyService.Start()
 		end
 
 		local response = runRequest(player, request)
-		if action ~= nil and action ~= "GetState" then
+		if
+			action ~= nil
+			and action ~= "GetState"
+			and action ~= "GetProfile"
+			and action ~= "SetSetting"
+		then
 			local directoryError = syncRoomDirectory()
 			if directoryError ~= nil and response.Success then
 				response.Message = (response.Message or "") .. " Global discovery may update shortly."

@@ -51,6 +51,9 @@ local function sendRequest(action: string, fields: { [string]: unknown }?)
 	if response.State ~= nil then
 		ui.Render(response.State)
 	end
+	if typeof(response.Profile) == "table" then
+		ui.RenderProfile(response.Profile)
+	end
 	if typeof(response.Message) == "string" then
 		ui.SetMessage(response.Message, not response.Success)
 	end
@@ -80,14 +83,15 @@ ui = LobbyUI.new({
 	StartMatch = function()
 		sendRequest("StartMatch")
 	end,
+	SetSetting = function(settingName, value)
+		sendRequest("SetSetting", {
+			SettingName = settingName,
+			Value = value,
+		})
+	end,
 	Refresh = function()
 		sendRequest("GetState")
-		task.spawn(function()
-			while true do
-				task.wait(RoomConfig.RoomDiscoveryRefreshSeconds)
-				sendRequest("GetState")
-			end
-		end)
+		sendRequest("GetProfile")
 	end,
 })
 
@@ -101,3 +105,16 @@ stateRemote.OnClientEvent:Connect(function(state)
 end)
 
 sendRequest("GetState")
+sendRequest("GetProfile")
+task.spawn(function()
+	while true do
+		task.wait(RoomConfig.RoomDiscoveryRefreshSeconds)
+		sendRequest("GetState")
+	end
+end)
+task.spawn(function()
+	while true do
+		task.wait(10)
+		sendRequest("GetProfile")
+	end
+end)

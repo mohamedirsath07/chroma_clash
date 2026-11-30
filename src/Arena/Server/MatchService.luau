@@ -1,5 +1,6 @@
 --!strict
 
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TeleportService = game:GetService("TeleportService")
@@ -162,7 +163,7 @@ function MatchService.Start()
 		end
 	end)
 
-	RoundService.Start(roster, stateRemote)
+	RoundService.Start(roster, stateRemote, HttpService:GenerateGUID(false))
 end
 
 return MatchService

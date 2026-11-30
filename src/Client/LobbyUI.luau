@@ -36,6 +36,19 @@ type Room = {
 	Members: { RoomMember },
 }
 
+type Profile = {
+	Loaded: boolean,
+	Coins: number,
+	TotalWins: number,
+	TotalMatches: number,
+	TotalSurvivalRounds: number,
+	BestWinStreak: number,
+	Settings: {
+		MusicEnabled: boolean,
+		SoundEffectsEnabled: boolean,
+	},
+}
+
 type LobbyState = {
 	Rooms: { Room },
 	CurrentRoom: Room?,
@@ -47,11 +60,13 @@ type Callbacks = {
 	LeaveRoom: () -> (),
 	ToggleReady: () -> (),
 	StartMatch: () -> (),
+	SetSetting: (string, boolean) -> (),
 	Refresh: () -> (),
 }
 
 export type Controller = {
 	Render: (LobbyState) -> (),
+	RenderProfile: (Profile) -> (),
 	SetMessage: (string, boolean) -> (),
 	SetBusy: (boolean) -> (),
 }
@@ -211,8 +226,63 @@ function LobbyUI.new(callbacks: Callbacks): Controller
 	contentLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	contentLayout.Parent = content
 
+	local profilePanel = makePanel(content, "YOUR PROFILE", 142)
+	profilePanel.LayoutOrder = 1
+	local profileSummary = makeLabel(
+		profilePanel,
+		"Loading profile...",
+		UDim2.fromOffset(14, 36),
+		UDim2.new(1, -28, 0, 44),
+		12,
+		COLORS.Muted
+	)
+	profileSummary.TextWrapped = true
+	local musicButton = makeButton(profilePanel, "MUSIC", UDim2.new(0.48, -18, 0, 34))
+	musicButton.Position = UDim2.fromOffset(14, 94)
+	local soundButton = makeButton(profilePanel, "SOUND EFFECTS", UDim2.new(0.48, -18, 0, 34))
+	soundButton.Position = UDim2.new(0.52, 4, 0, 94)
+	local latestProfile: Profile? = nil
+
+	local function renderProfile(profile: Profile)
+		latestProfile = profile
+		if not profile.Loaded then
+			profileSummary.Text = "Profile is loading. Stats and preferences will appear shortly."
+			profileSummary.TextColor3 = COLORS.Muted
+			musicButton.Text = "MUSIC: ..."
+			soundButton.Text = "SOUND: ..."
+			musicButton.Active = false
+			soundButton.Active = false
+			return
+		end
+
+		profileSummary.Text = string.format(
+			"Coins: %d  •  Wins: %d  •  Matches: %d\nSurvival rounds: %d  •  Best streak: %d",
+			profile.Coins,
+			profile.TotalWins,
+			profile.TotalMatches,
+			profile.TotalSurvivalRounds,
+			profile.BestWinStreak
+		)
+		profileSummary.TextColor3 = COLORS.Text
+		musicButton.Text = if profile.Settings.MusicEnabled then "MUSIC: ON" else "MUSIC: OFF"
+		soundButton.Text = if profile.Settings.SoundEffectsEnabled then "SOUND: ON" else "SOUND: OFF"
+		musicButton.Active = true
+		soundButton.Active = true
+	end
+
+	musicButton.Activated:Connect(function()
+		if latestProfile ~= nil and latestProfile.Loaded then
+			callbacks.SetSetting("MusicEnabled", not latestProfile.Settings.MusicEnabled)
+		end
+	end)
+	soundButton.Activated:Connect(function()
+		if latestProfile ~= nil and latestProfile.Loaded then
+			callbacks.SetSetting("SoundEffectsEnabled", not latestProfile.Settings.SoundEffectsEnabled)
+		end
+	end)
+
 	local createPanel = makePanel(content, "CREATE A ROOM", 234)
-	createPanel.LayoutOrder = 1
+	createPanel.LayoutOrder = 2
 
 	local selectedCapacity = RoomConfig.AllowedCapacities[2]
 	local selectedVisibility = "Public"
@@ -341,7 +411,7 @@ function LobbyUI.new(callbacks: Callbacks): Controller
 	end)
 
 	local currentPanel = makePanel(content, "YOUR ROOM", 160)
-	currentPanel.LayoutOrder = 2
+	currentPanel.LayoutOrder = 3
 	local roomSummary = makeLabel(
 		currentPanel,
 		"You're not in a room yet.",
@@ -386,7 +456,7 @@ function LobbyUI.new(callbacks: Callbacks): Controller
 	startButton.Activated:Connect(callbacks.StartMatch)
 
 	local browsePanel = makePanel(content, "PUBLIC ROOMS", 310)
-	browsePanel.LayoutOrder = 3
+	browsePanel.LayoutOrder = 4
 
 	local refreshButton = makeButton(browsePanel, "REFRESH", UDim2.fromOffset(86, 28))
 	refreshButton.Position = UDim2.new(1, -100, 0, 6)
@@ -486,7 +556,10 @@ function LobbyUI.new(callbacks: Callbacks): Controller
 			leaveButton.Active = not isBusy
 			startButton.Active = not isBusy and PlaceConfig.ArenaPlaceId > 0
 			startButton.AutoButtonColor = startButton.Active
+			musicButton.Active = not isBusy and latestProfile ~= nil and latestProfile.Loaded
+			soundButton.Active = not isBusy and latestProfile ~= nil and latestProfile.Loaded
 		end,
+		RenderProfile = renderProfile,
 		Render = function(state)
 			renderRooms(state.Rooms)
 			local room = state.CurrentRoom

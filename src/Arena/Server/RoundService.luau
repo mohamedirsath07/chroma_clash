@@ -8,6 +8,8 @@ local ColorService = require(script.Parent.ColorService)
 local EliminationService = require(script.Parent.EliminationService)
 local TileService = require(script.Parent.TileService)
 local WinnerService = require(script.Parent.WinnerService)
+local DataService = require(script.Parent.SharedServices.DataService)
+local LeaderboardService = require(script.Parent.SharedServices.LeaderboardService)
 
 type Member = {
 	Player: Player,
@@ -16,6 +18,7 @@ type Member = {
 	ColorName: string,
 	Status: string,
 	Eliminations: number,
+	SurvivalRounds: number,
 	Index: number,
 	CharacterConnection: RBXScriptConnection?,
 }
@@ -169,6 +172,7 @@ local function playRound()
 	local survivors = getActiveMembers()
 	local survivorNames = {}
 	for _, member in ipairs(survivors) do
+		member.SurvivalRounds += 1
 		table.insert(survivorNames, member.DisplayName)
 	end
 	local message = if #survivors == 0
@@ -178,25 +182,48 @@ local function playRound()
 	task.wait(GameConfig.EliminationPauseSeconds)
 end
 
-local function finish(outcome: string)
+local function finish(outcome: string, matchId: string)
 	local active = getActiveMembers()
+	local finishedMessage: string
 	if outcome == "Winner" then
 		local winner = active[1]
 		if winner ~= nil then
 			winner.Status = "Winner"
 		end
-		publish("Finished", if winner then winner.DisplayName .. " wins!" else "Match finished.")
+		finishedMessage = if winner then winner.DisplayName .. " wins!" else "Match finished."
 	elseif outcome == "Draw" then
-		publish("Finished", "It's a draw - no players remain.")
+		finishedMessage = "It's a draw - no players remain."
 	elseif outcome == "PracticeComplete" then
 		for _, member in ipairs(active) do
 			member.Status = "PracticeComplete"
 		end
-		publish("Finished", "Practice complete! You survived all five rounds.")
+		finishedMessage = "Practice complete! You survived all five rounds."
 	else
-		publish("Finished", "Practice over. Try again!")
+		finishedMessage = "Practice over. Try again!"
 	end
 
+	for _, member in ipairs(memberOrder) do
+		if member.Player.Parent == Players then
+			local saved, message = DataService.RecordMatchResult(member.Player, {
+				MatchId = matchId,
+				IsCompetitive = not isSoloPractice,
+				DidWin = member.Status == "Winner",
+				IsDraw = outcome == "Draw",
+				Eliminations = member.Eliminations,
+				SurvivalRounds = member.SurvivalRounds,
+			})
+			if not saved then
+				warn(string.format("Could not save match result for %s: %s", member.Player.Name, message))
+			else
+				local profile = DataService.GetSnapshot(member.Player)
+				if profile.Loaded then
+					LeaderboardService.UpdatePlayer(member.UserId, profile.TotalWins, profile.Coins)
+				end
+			end
+		end
+	end
+
+	publish("Finished", finishedMessage)
 	for _, member in ipairs(memberOrder) do
 		if member.Status == "Active" or member.Status == "Winner" or member.Status == "PracticeComplete" then
 			EliminationService.SetFrozen(member.Player, true)
@@ -215,7 +242,7 @@ local function removePlayer(player: Player)
 	publish(currentPhase, member.DisplayName .. " disconnected.")
 end
 
-function RoundService.Start(players: { Player }, remote: RemoteEvent)
+function RoundService.Start(players: { Player }, remote: RemoteEvent, matchId: string)
 	assert(not matchStarted, "A match is already running in this server")
 	assert(#players > 0, "A match requires at least one player")
 	assert(#players <= GameConfig.MaximumPlayers, "The roster exceeds the configured player limit")
@@ -237,6 +264,7 @@ function RoundService.Start(players: { Player }, remote: RemoteEvent)
 			ColorName = assignedColor.Name,
 			Status = "Active",
 			Eliminations = 0,
+			SurvivalRounds = 0,
 			Index = index,
 			CharacterConnection = nil,
 		}
@@ -268,7 +296,7 @@ function RoundService.Start(players: { Player }, remote: RemoteEvent)
 			GameConfig.MaximumStandardRounds
 		)
 		if outcome ~= nil then
-			finish(outcome)
+			finish(outcome, matchId)
 			break
 		end
 	end
